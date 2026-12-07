@@ -768,6 +768,153 @@ Register the rules file in `firebase.json` so both the emulator and `firebase de
 
 If you don't have a `firestore.indexes.json` yet, `firebase init firestore` creates both files.
 
+### Add App Check with reCAPTCHA
+
+Security rules decide **what** a request may do. **App Check** adds a check on **where** it comes from: each request from your site carries a token showing it came from your real web app, not a script. For a web app, App Check uses Google's **reCAPTCHA**, which watches quietly for bot-like behaviour without showing a puzzle.
+
+Two things have changed from older instructions:
+- **App Check no longer makes the reCAPTCHA key for you.** It asks you to paste one you've already made, so you make the key first, in the Google Cloud console.
+- **reCAPTCHA Enterprise is now called Fraud Defense** in both consoles, shown as "Fraud Defense (formerly known as reCAPTCHA Enterprise)".
+
+**Make the key** in the Google Cloud console, with your Firebase project selected:
+
+1. In the search bar at the top, type **reCAPTCHA**, and choose **Fraud Defense** (a product page, under Security).
+2. **The first time, it shows the "reCAPTCHA Enterprise API" page with an Enable button.** Choose **Enable**. The Fraud Defense dashboard then opens, with **Dashboard**, **Keys**, **Attacks** and **Recommendations** tabs.
+3. On the **Keys** tab, choose **+ Create key**, and fill in the form:
+   - **Display name:** any name you'll recognise, such as your site's name. It's only a label, up to 50 characters.
+   - **Application type:** **Web**. It can't be changed later.
+   - **Domain list:** add your domain and its `www` form, such as `example.com` and `www.example.com`, with no `https://` and no slash.
+     > **Pressing Enter doesn't add a domain.** Choose the **Done** button under the field. Each domain then shows as its own row, with a delete icon.
+   - Leave **Disable domain verification** off, and leave **AMP** off.
+   - Leave **Additional settings (optional)** closed.
+4. **Before you create it, check the Summary panel on the right.** It should read **Challenge: No**, **Test key: No** and **WAF: No**, which can't be changed afterwards. **Challenge: No** makes it a *score-based* key, the only kind App Check accepts.
+5. Choose **Create key**. The key's page shows its **Key ID**. That's your **site key**.
+
+**The site key is public.** Every visitor's browser sees it, so it's fine in your site's settings as a `NEXT_PUBLIC_` value. It isn't an API key, and it isn't a secret.
+
+**Register your web app with App Check**, in the Firebase console:
+
+1. Open **App Check**, either from **Project shortcuts** in the left menu or under **Security**.
+2. On the **Apps** tab, choose **Register** next to your web app.
+3. Open **Fraud Defense (formerly known as reCAPTCHA Enterprise)**, and paste the site key into **reCAPTCHA Enterprise site key**.
+4. Leave **Token time to live** at **1 hour**, and **Advanced settings** closed. Choose **Save**.
+
+**Went well:** the **Apps** tab shows your web app with the provider **Fraud Defense** and the status **Registered**. On the **APIs** tab, nothing changes: Cloud Firestore still shows **Unenforced**, and Authentication **Monitoring**. That's how it should stay for now.
+
+**Then your site sends App Check tokens.** Add the site key to `apphosting.yaml` as a plain value named `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`. Then start App Check in the browser:
+
+- **Only where it's needed.** Google's script reads signals from the visitor's browser, so start it only on the pages that call Firebase or a checked route, such as the sign-in page. Don't import it anywhere else.
+- **Only in the browser, with a site key.** On the server it does nothing.
+- **Not against the emulators.** They have no App Check, so leave it off when the Auth emulator is in use. No debug token is needed then.
+
+```javascript
+// lib/app-check-client.js: the browser side of App Check.
+// Import it only on the pages that need it, such as sign-in.
+import {
+  initializeAppCheck, ReCaptchaEnterpriseProvider, getLimitedUseToken,
+} from "firebase/app-check";
+import { firebaseApp } from "./firebase-client.mjs"; // your Firebase app, or null
+
+const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ?? "";
+const MIN_SITE_KEY_LENGTH = 20;
+const USING_AUTH_EMULATOR = Boolean(process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST);
+
+let appCheck = null;
+
+// Starts App Check once per page load. Returns null where it can't run:
+// on the server, without a site key, or against the emulators, which have no App Check.
+export function startAppCheck() {
+  if (appCheck) return appCheck;
+  if (typeof window === "undefined" || !firebaseApp) return null;
+  if (SITE_KEY.length < MIN_SITE_KEY_LENGTH || USING_AUTH_EMULATOR) return null;
+  appCheck = initializeAppCheck(firebaseApp, {
+    provider: new ReCaptchaEnterpriseProvider(SITE_KEY),
+    isTokenAutoRefreshEnabled: true,
+  });
+  return appCheck;
+}
+
+// A single-use token, for a route that checks App Check itself.
+export async function singleUseAppCheckToken() {
+  const started = startAppCheck();
+  if (!started) return null;
+  const { token } = await getLimitedUseToken(started);
+  return token;
+}
+```
+
+Once it's started, Firebase's own calls, such as sign-in, carry a token by themselves (`isTokenAutoRefreshEnabled`).
+
+**A route of your own can check App Check itself,** for an action worth protecting, such as starting a free trial. The browser sends a **single-use** token, and the server consumes it, so a captured token can't be sent again:
+
+```javascript
+const token = await singleUseAppCheckToken();
+await fetch("/api/trial/start", {
+  method: "POST",
+  headers: token ? { "X-Firebase-AppCheck": token } : {},
+});
+```
+
+On the server, with the Firebase Admin SDK:
+
+```javascript
+// lib/app-check-server.js: checks a single-use App Check token on the server.
+import { getApps, initializeApp } from "firebase-admin/app";
+import { getAppCheck } from "firebase-admin/app-check";
+
+const MAX_TOKEN_LENGTH = 4096;
+
+if (!getApps().length) initializeApp(); // App Hosting supplies the credentials
+
+// True only for a valid token that hasn't been used before.
+export async function isFreshAppCheckToken(token) {
+  if (!token || token.length > MAX_TOKEN_LENGTH) return false;
+  try {
+    const result = await getAppCheck().verifyToken(token, { consume: true });
+    return result.alreadyConsumed !== true; // a replayed token is refused
+  } catch (error) {
+    console.warn(`App Check token refused: ${error.message}`); // never log the token
+    return false;
+  }
+}
+```
+
+```javascript
+// app/api/trial/start/route.js: a route that checks App Check itself.
+import { isFreshAppCheckToken } from "./app-check-server.mjs";
+
+export async function POST(request) {
+  if (process.env.TRIAL_SWITCH !== "on") return new Response(null, { status: 404 });
+  // Switched on but not set up: refuse everyone rather than let everyone through.
+  if (!process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
+    return new Response(null, { status: 503 });
+  }
+  if (!(await isFreshAppCheckToken(request.headers.get("x-firebase-appcheck")))) {
+    return Response.json({
+      error: "bot",
+      message: "We couldn't confirm this request. Try again, try another browser, " +
+        "or contact support.",
+    }, { status: 403 });
+  }
+  return Response.json({ started: true }); // start the trial here
+}
+```
+
+| The route answers | When |
+|---|---|
+| **404** | Its feature switch is off |
+| **503** | Switched on, but no site key is set. It refuses everyone rather than let everyone through |
+| **403**, `"bot"` | The token is missing, forged, too long, or already used. The message tells the person what to try |
+| **200** | The token was fresh |
+
+**If your site uses reCAPTCHA, say so in your Privacy Policy:** what it reads, a link to Google's privacy policy and terms, and your legal basis for using it. This isn't legal advice; check your own policy's wording.
+
+**Don't enforce anything yet.** Leave every API on **Monitoring** or **Unenforced**, and watch **App Check**, then **APIs**, for a few days. Verified requests should climb as people use the site. Right after switching on, it's normal to see Authentication at **0%** verified and **100%** unverified, and no numbers for Firestore yet: verified requests only appear once people sign in after the change.
+- Only consider **Enforce** once nearly all requests are verified.
+- **Enforcing Authentication blocks anything that doesn't send tokens:** older app versions, scripts, and some privacy add-ons. Enforcing too early can stop people signing in.
+
+**It can cost money.** reCAPTCHA is free for the first 10,000 assessments a month; beyond that it's charged. Check Google's reCAPTCHA pricing page for current rates. Make sure a budget alert covers your project. A project-wide budget already covers reCAPTCHA, so check for an existing budget before making another (see [Connecting a Custom Domain to Firebase App Hosting](https://github.com/ImmuneMoon/Connecting-a-Custom-Domain-to-Firebase-App-Hosting), Section 4.2).
+
 ---
 
 ## 8. Local Emulator Seeding
@@ -1113,6 +1260,8 @@ Two things to know about this file:
 - [Firebase MCP server](https://firebase.google.com/docs/ai-assistance/mcp-server)
 - [Firebase App Hosting: Get started](https://firebase.google.com/docs/app-hosting/get-started)
 - [action-hosting-deploy: service account roles](https://github.com/FirebaseExtended/action-hosting-deploy/blob/main/docs/service-account.md)
+- [Firebase App Check with reCAPTCHA Enterprise on web apps](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)
+- [reCAPTCHA pricing](https://cloud.google.com/recaptcha/docs/compare-tiers)
 
 <!-- guide:end -->
 
