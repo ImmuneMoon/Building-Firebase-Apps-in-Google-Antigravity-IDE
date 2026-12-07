@@ -629,7 +629,9 @@ env:
     secret: gemini-api-key
 ```
 
-Create the secret with `firebase apphosting:secrets:set gemini-api-key`.
+Create the secret with `firebase apphosting:secrets:set gemini-api-key`. It asks whether the secret is for production or local testing only: choose **production** for a deployed site. Answer **Yes** when it offers to give your App Hosting backend access.
+
+**In Windows PowerShell, paste the value with a right-click.** The value prompt hides what you type, and **Ctrl+V** often pastes nothing there. The command then fails with HTTP 400, "Secret Payload cannot be empty". Right-click once to paste, then press **Enter**. The empty try still creates the secret, so run the command again and accept adding a new version.
 
 Your public `NEXT_PUBLIC_FIREBASE_*` config also belongs in this file, as plain `value:` entries. The cloud builder doesn't see your `.env.local`, and Next.js needs those values while prerendering, so a build that passes locally will fail in the cloud without them (the full fix is under "Republish" in Section 3).
 
