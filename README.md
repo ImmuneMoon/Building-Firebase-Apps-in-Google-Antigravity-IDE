@@ -311,6 +311,9 @@ Two things about that terminal that confuse people the first time:
 
 - **It looks frozen. It isn't.** `next dev` is a persistent server. Once you see `✓ Ready in 359ms` and a `Local:` URL, it's up and waiting for requests. It only prints more when you open the URL in a browser, at which point routes compile on demand and you'll see lines like `GET / 200`. Close it with `Ctrl+C` when you're done.
 - **`⚠ Slow filesystem detected`** is an informational note from Next.js, common when the project lives on a secondary or external drive. It doesn't stop anything.
+- **It can stop at a security notice** saying the installed Next.js version is affected by a known security vulnerability and an upgrade is available, with a menu: **Upgrade now**, **Skip**, or **Skip until next version**. For a quick local test, press the **Down arrow** to **Skip**, then **Enter**, and the server starts.
+  - **Don't upgrade from that menu.** Upgrade Next.js straight after your test instead, as its own change, checked and deployed like any other.
+  - **This menu doesn't change your live site.** The version your site runs is fixed by your project's lockfile (`package-lock.json`).
 
 ### Lock down `.gitignore` before your first commit
 
