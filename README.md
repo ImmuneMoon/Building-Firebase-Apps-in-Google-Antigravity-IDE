@@ -57,53 +57,67 @@ Antigravity and the Firebase CLI both require **Node.js 20 or higher**, and the 
 
 ### Windows
 
-1. Download the Node.js LTS installer from [nodejs.org](https://nodejs.org).
+1. Download the Node.js LTS installer from [nodejs.org](https://nodejs.org): open your web browser, click in the address bar at the top, type `nodejs.org`, and press **Enter**.
 2. Run the installer and accept the defaults. Leaving **"Automatically install the necessary tools"** checked pulls in Chocolatey and native build dependencies, which some npm packages need.
-3. Open PowerShell and verify:
+3. Open PowerShell and verify: press the **Windows key**, type `powershell`, and press **Enter**. A PowerShell window opens. Type each line below and press **Enter** after it:
 
    ```powershell
    node -v
    npm -v
    ```
 
+   - `node -v` prints the installed Node.js version, and `npm -v` prints the version of npm (Node's package installer, which comes with it).
+   - **Went well:** each prints a version number. The Node one starts with `v`, such as `v24.` followed by more digits, and must be 20 or higher.
+   - **Went wrong:** an error in red instead of a number. The next part covers the two usual causes.
+   - Keep this window open: the Firebase CLI steps below use it.
+
 #### If `node -v` works but `npm -v` doesn't
 
 This happens often enough after the MSI installer that it's worth knowing the two causes. Read the error message — it tells you which one you have.
 
-**Error mentions `npm.ps1` or "running scripts is disabled"** — PowerShell's execution policy is blocking the npm launcher script. Node and npm are both installed and on PATH; PowerShell just refuses to run `.ps1` files. Fix it for your user account:
+**Error mentions `npm.ps1` or "running scripts is disabled"** — PowerShell's execution policy is blocking the npm launcher script. Node and npm are both installed and on PATH; PowerShell just refuses to run `.ps1` files. Fix it for your user account, in the same PowerShell window:
 
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 
+`Set-ExecutionPolicy` changes which scripts PowerShell may run. `-Scope CurrentUser` limits the change to your own Windows account, and `RemoteSigned` lets scripts made on your PC run while scripts downloaded from the internet still need a signature. If it asks whether you want to change the execution policy, type `Y` and press **Enter**. **Went well:** it prints nothing and returns to the prompt. **Went wrong:** red error text; use `npm.cmd -v` instead, as below.
+
 Then rerun `npm -v`. If you'd rather not change the policy, `npm.cmd -v` works immediately and always.
 
-**Error says "npm is not recognized"** — the npm folder isn't on PATH. First try a fresh terminal: the installer updates PATH, but windows opened before the install don't see it. If a new window still fails, add the paths for the current session to confirm that's the problem:
+**Error says "npm is not recognized"** — the npm folder isn't on PATH. First try a fresh terminal: the installer updates PATH, but windows opened before the install don't see it. If a new window still fails, add the paths for the current session, in that window, to confirm that's the problem:
 
 ```powershell
 $env:Path += ";$env:ProgramFiles\nodejs;$env:AppData\npm"
 npm -v
 ```
 
+- `$env:Path += ...` adds the Node.js folder and your npm folder to the list of places this window looks for programs. It applies to this window only and is forgotten when it closes.
+- `npm -v` then tries again. A version number means the PATH was the problem. The same "not recognized" error means it wasn't: go to **Nothing works** below.
+
 If that works, make it permanent:
 
-1. Press `Win + R`, type `sysdm.cpl`, press Enter.
+1. Press `Win + R`, type `sysdm.cpl`, press Enter. This opens Windows' System Properties window.
 2. **Advanced** tab → **Environment Variables…**
 3. Under **User variables**, select **Path** → **Edit…** → **New** → add `%AppData%\npm`.
 4. Under **System variables**, select **Path** → **Edit…** and confirm `C:\Program Files\nodejs\` is present. Add it if not.
 5. **OK** through every dialog, then open a **new** PowerShell window.
 
-Verify with `where.exe npm` — it should print a path under `C:\Program Files\nodejs\`.
+In that new PowerShell window, verify with `where.exe npm` — it should print a path under `C:\Program Files\nodejs\`. (`where.exe` shows where Windows finds a program.) If it says it could not find files for the pattern, the PATH entries didn't save: go through the five steps again.
 
 **Nothing works** — run the Node.js MSI again and choose **Repair**, then reboot. As a last resort, [nvm-windows](https://github.com/coreybutler/nvm-windows) manages Node and npm together and sidesteps PATH issues entirely, but uninstall the MSI version first or the two will fight.
 
 ### macOS
 
-1. Install Homebrew if you don't have it:
+1. In the Terminal app, install Homebrew if you don't have it. To open Terminal, press **Cmd+Space**, type `Terminal`, and press **Return**. Paste this line and press **Return**:
 
    ```bash
    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
    ```
+
+   This downloads Homebrew's install script (`curl`) and runs it (`/bin/bash -c`). Homebrew is a tool that installs other programs. It asks for your Mac password (nothing shows as you type; press **Return** when done) and asks you to press **Return** to continue. Don't close the window while it runs.
+   - **Went well:** it ends by saying the installation was successful. If it ends with a **Next steps** list of commands, run those too: they make the `brew` command work in new windows.
+   - **Went wrong:** a line starting with `Error:`. Read it; it usually names what's missing.
 
 2. Install and link Node.js 24 (an LTS release):
 
@@ -112,6 +126,8 @@ Verify with `where.exe npm` — it should print a path under `C:\Program Files\n
    brew link node@24
    ```
 
+   `brew install node@24` downloads and installs Node.js 24 with npm. `brew link node@24` makes the `node` and `npm` commands available in Terminal. **Went wrong:** an `Error:` or `Warning:` line from `brew link`; read it, as it names the command to run instead **(unsure of the exact message)**.
+
 3. Verify:
 
    ```bash
@@ -119,18 +135,27 @@ Verify with `where.exe npm` — it should print a path under `C:\Program Files\n
    npm -v
    ```
 
+   Each prints a version number, the Node one starting with `v24`. "command not found" means the link step didn't work: open a new Terminal window and try again.
+
 ### Linux (Ubuntu / Debian)
 
-1. Register the NodeSource repository:
+1. In a terminal, register the NodeSource repository. On Ubuntu, press **Ctrl+Alt+T** to open one.
 
    ```bash
    sudo apt-get update && sudo apt-get install -y curl gnupg
    sudo mkdir -p /etc/apt/keyrings
    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
      | sudo gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
-   echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" \
+   echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" \
      | sudo tee /etc/apt/sources.list.d/nodesource.list
    ```
+
+   - The first line refreshes the list of available packages and installs `curl` (a downloader) and `gnupg` (checks signatures). `sudo` runs a command as administrator and asks for your password; nothing shows as you type it.
+   - `mkdir -p` makes the folder that holds package signing keys.
+   - The `curl ... | sudo gpg --dearmor` command downloads NodeSource's signing key and saves it there. The `\` at a line's end continues the command on the next line.
+   - The `echo ... | sudo tee` command adds NodeSource as a place to get packages from.
+   - **Went well:** no line starting with `E:`. The last command prints back the line it saved.
+   - **Went wrong:** a line starting with `E:` (apt's errors). Read it, fix what it names, and run the block again.
 
 2. Install Node.js and build tools:
 
@@ -139,6 +164,8 @@ Verify with `where.exe npm` — it should print a path under `C:\Program Files\n
    sudo apt-get install -y nodejs build-essential
    ```
 
+   This refreshes the package list, now including NodeSource, then installs Node.js (npm comes with it) and `build-essential`, the compilers some npm packages need. `-y` answers yes to the install question. Lines starting with `E:` mean it failed.
+
 3. Verify:
 
    ```bash
@@ -146,14 +173,18 @@ Verify with `where.exe npm` — it should print a path under `C:\Program Files\n
    npm -v
    ```
 
+   Each prints a version number; the Node one starts with `v`.
+
 ### Firebase CLI
 
-Install globally, then confirm the version meets the 15.10.0 minimum:
+In the same terminal as above (PowerShell on Windows), install globally, then confirm the version meets the 15.10.0 minimum:
 
 ```bash
 npm install -g firebase-tools
 firebase --version
 ```
+
+`npm install -g firebase-tools` downloads the Firebase CLI (the `firebase` command). `-g` installs it for your whole computer rather than one project. `firebase --version` prints the version you got: it should be 15.10.0 or higher.
 
 The install prints a wall of warnings. As long as you see `added N packages`, it succeeded — the rest can be ignored:
 
@@ -163,26 +194,33 @@ The install prints a wall of warnings. As long as you see `added N packages`, it
 
 If you hit permission errors on macOS or Linux, prefix with `sudo` (or fix your npm prefix — the cleaner fix long-term).
 
-Authenticate:
+On Windows, if `firebase --version` fails with "running scripts is disabled", it's the same execution-policy block as npm's above: run the `Set-ExecutionPolicy` line from that part, then try again. If it says `firebase` is not recognized, close PowerShell, open a new PowerShell window, and try again.
+
+Authenticate, in the same window:
 
 ```bash
 firebase login
 ```
 
-The CLI asks two questions before opening a browser:
+This signs the Firebase CLI in to your Google account, so it can work with your Firebase projects. Keep the window open until it finishes.
+
+The CLI asks two questions before opening a browser. Type `Y` or `n` and press **Enter** for each:
 
 1. **Enable Gemini in Firebase features?** — say **Yes**. This is what lets the Firebase MCP server (Section 2) use Gemini-backed tools inside Antigravity. Saying no here means some agent features won't work.
 2. **Allow Firebase to collect CLI and Emulator Suite usage and error reporting information?** — your call. It's anonymous telemetry; **No** is fine and changes nothing functionally.
 
-It then prints a long `accounts.google.com` URL and opens it in your default browser. Sign in with the Google account that owns (or will own) your Firebase project and approve the requested permissions. The browser redirects to `localhost:9005`, the terminal prints `Success! Logged in as <your-email>`, and you're done.
+It then prints a long `accounts.google.com` URL and opens it in your default browser. In the browser, sign in with the Google account that owns (or will own) your Firebase project and approve the requested permissions. The browser redirects to `localhost:9005`, the terminal prints `Success! Logged in as <your-email>`, and you're done. You can close that browser tab. If the terminal prints an `Error:` line instead, run `firebase login` again.
 
 If the browser doesn't open, copy the URL from the terminal and paste it in manually. If you're on a machine without a browser (SSH, WSL without a display), use `firebase login --no-localhost` instead — it gives you a code to paste back into the terminal.
 
-To change either answer later: `firebase logout`, then `firebase login` again.
+To change either answer later: `firebase logout` (signs the CLI out), then `firebase login` again.
 
 ### Java (for the emulators)
 
 The Firestore emulator runs on the JVM. Install a current JDK if `java -version` fails — the emulator will tell you which minimum version it needs when it starts. On macOS, `brew install openjdk` works; on Ubuntu, `sudo apt-get install -y default-jdk`.
+
+- `java -version`, typed in the same terminal, prints the installed Java version. "not recognized" (Windows) or "command not found" (macOS, Linux) means Java isn't installed.
+- `brew install openjdk` and `sudo apt-get install -y default-jdk` install a JDK (the Java Development Kit) on macOS and Ubuntu. After either, open a new terminal window and run `java -version` again.
 
 ---
 
@@ -192,23 +230,23 @@ Do this once, regardless of whether you're migrating or starting fresh.
 
 ### Install the IDE
 
-1. Download the installer for your OS from [antigravity.google/download](https://antigravity.google/download).
-2. Run it and open Antigravity. Sign in with your Google account when prompted.
+1. In your browser, download the installer for your OS from [antigravity.google/download](https://antigravity.google/download): click in the address bar at the top, type `antigravity.google/download`, and press **Enter**.
+2. Run it (open your **Downloads** folder and double-click the installer) and open Antigravity. Sign in with your Google account when prompted.
 3. During onboarding you'll be offered **Build with Google** integrations — tick **Firebase** if you see it. If you skip it, you can enable it later (next step).
 
 ### Enable the Firebase Bundle (agent skills)
 
-**Settings → Customizations → Build with Google Plugins** → enable **Firebase**.
+In Antigravity, **Settings → Customizations → Build with Google Plugins** → enable **Firebase**.
 
 This installs a set of agent *skills*: version-aware instructions that teach the agent how to initialize Firebase services, write security rules, and deploy to App Hosting or Hosting using current best practices. Without this, the agent falls back on whatever it remembers from training, which can be stale.
 
 ### Install the Firebase MCP server (agent tools)
 
-In the **Agent** pane, open the three-dot (`more_horiz`) menu → **MCP Servers** → find **Firebase** → **Install**.
+In Antigravity's **Agent** pane, open the three-dot (`more_horiz`) menu → **MCP Servers** → find **Firebase** → **Install**.
 
 Skills tell the agent *how*; the MCP server gives it the *hands*. With it installed, the agent can list your Firebase projects, read your web app config, query and write Firestore data, manage Auth users, and run deploys — all through the Firebase CLI credentials you set up with `firebase login` in Section 1.
 
-You can confirm it's working by asking the agent: *"List my Firebase projects."*
+You can confirm it's working by asking the agent: *"List my Firebase projects."* It should answer with your Firebase projects' names and IDs. If it says it has no Firebase tools, the MCP server isn't installed yet.
 
 ### How the agent pane works
 
@@ -221,6 +259,16 @@ A few things worth knowing before you start prompting:
 - **What it can't see** — the agent works through the CLI and your local files. It cannot open the Google Cloud Console, so when a cloud build fails it will hand you a log link and ask you to paste the error back. It also doesn't automatically know about resources that already exist in your project (like an App Hosting backend created by Studio) unless it goes looking — so mention them in your prompt.
 - **Long-running commands** — deploys and dev servers keep running after the agent says it's "monitoring in the background." Check the terminal panel for the real status rather than waiting on the chat.
 
+### Antigravity's terminal
+
+Many steps below say "in Antigravity's terminal". That's a command window inside Antigravity, so you don't need a separate PowerShell window.
+
+1. Open your project's folder in Antigravity first (**File → Open Folder…**). The terminal starts in that folder **(unsure)**.
+2. Open a terminal in Antigravity **(unsure of the menu name)**. It opens in Antigravity's terminal panel.
+3. Check where it is. On Windows it runs PowerShell, and the text before the cursor shows the folder, such as `PS C:\Users\you\my-app>`. If that isn't your project's folder, type `cd "` followed by the folder's path and `"`, then press **Enter**. (`cd` changes the folder the terminal works in.)
+
+"A second terminal" means opening another one the same way, while the first keeps running.
+
 ---
 
 ## 3. Path 1 — Migrate an Existing Firebase Studio Project
@@ -229,11 +277,11 @@ Skip to Section 4 if you're starting a new codebase.
 
 ### Export from Firebase Studio
 
-1. Open your workspace in Firebase Studio and click the **Move now** button at the top.
+1. In your browser, open your workspace in Firebase Studio and click the **Move now** button at the top.
 2. Follow the export method that appears:
    - If you see a **Zip and Download** button, click it.
    - Otherwise open the command palette (`Cmd+Shift+P` on Mac, `Ctrl+Shift+P` elsewhere) and run **Firebase Studio: Zip & Download**.
-3. Extract the archive to a local folder.
+3. On your computer, extract the archive to a local folder. On Windows: in File Explorer, open your **Downloads** folder, right-click the zip, choose **Extract All…**, pick where it goes, and choose **Extract**. On a Mac, double-click the zip in Finder.
 
 > If no download window appears, check your browser's address bar for a blocked pop-up.
 
@@ -241,9 +289,9 @@ Skip to Section 4 if you're starting a new codebase.
 
 ### Convert the project — Option A, agent-driven
 
-1. Open the extracted folder in Antigravity (**File → Open Folder…**).
-2. In the Agent pane, select the **Gemini Flash** model.
-3. Enter:
+1. Switch to Antigravity and open the extracted folder (**File → Open Folder…**).
+2. In the Agent pane, select the **Gemini Flash** model (in the model picker at the bottom of the Agent pane).
+3. Type this into the Agent pane's chat box and send it:
 
    ```text
    @fbs-to-agy-export
@@ -259,13 +307,17 @@ Skip to Section 4 if you're starting a new codebase.
 
    If any audit row says anything other than passed/active/linked, fix that before moving on; everything downstream assumes those are true.
 
-   **If `launch.json` shows a schema error:** the `port` property is only valid on *attach* configurations, not *launch* ones. Some exports write `"port": 9229` into the launch configs. Delete that line (or ask the agent to) and the error goes away.
+   **If `launch.json` shows a schema error:** the `port` property is only valid on *attach* configurations, not *launch* ones. Some exports write `"port": 9229` into the launch configs. Delete that line (or ask the agent to) and the error goes away. To do it yourself, open `.vscode/launch.json` from the project's file list in Antigravity, delete each `"port": 9229` line, and save with **Ctrl+S**.
 
 ### Convert the project — Option B, manual (no AI tokens)
+
+In a terminal, such as Antigravity's terminal (opening it is under "Antigravity's terminal" in Section 2):
 
 ```bash
 npx firebase-tools@latest studio:export <path-to-folder-or-zip>
 ```
+
+`npx` downloads the newest Firebase CLI and runs it once; `studio:export` is its command that converts a Studio workspace. Replace `<path-to-folder-or-zip>` with the path to the extracted folder or the zip. On Windows, right-click the folder or zip in File Explorer, choose **Copy as path**, and paste it in place of the placeholder. If npm asks `Ok to proceed? (y)`, press **Enter**. **Went wrong:** lines starting with `Error:`; read them, as they usually name the file it couldn't convert.
 
 Currently optimized for Next.js, Flutter, and Angular workspaces. Other stacks may need hand-fixing afterward.
 
@@ -273,7 +325,7 @@ Currently optimized for Next.js, Flutter, and Angular workspaces. Other stacks m
 
 Your production data and deployed app are untouched by the export — but the local checkout needs to know which project it belongs to.
 
-1. Check whether `.firebaserc` exists in the project root and names the right project. If not:
+1. Check whether `.firebaserc` exists in the project root and names the right project: open it from the file list in Antigravity and look for your Firebase project's ID after `"default":`. If not, in Antigravity's terminal, in your project's folder:
 
    ```bash
    firebase use --add
@@ -281,7 +333,13 @@ Your production data and deployed app are untouched by the export — but the lo
 
    and pick your project from the list.
 
-2. Ask the agent to verify the wiring:
+   This links the folder to one of your Firebase projects and saves the link in `.firebaserc`. It asks two questions **(unsure of the exact wording)**:
+   1. **Which project do you want to add?** Use the **Up** and **Down arrow** keys to reach your project's ID, then press **Enter**.
+   2. **What alias do you want to use for this project?** An alias is a short nickname for the project. Type `default` and press **Enter**.
+
+   **Went well:** it says it created the alias and is now using it, with your project's ID. **Went wrong:** your project isn't in the list; you're signed in with a different Google account, so run `firebase logout`, then `firebase login`, and try again.
+
+2. Back in the Agent pane, ask the agent to verify the wiring:
 
    > *"Link this app to my existing Firebase project and verify the Firestore configuration. Don't modify any data."*
 
@@ -289,13 +347,13 @@ Your production data and deployed app are untouched by the export — but the lo
 
 ### Install the project's dependencies
 
-The Studio export doesn't include `node_modules/` or `.next/` — and if you skipped them deliberately per the note above, good — so nothing runs until you install dependencies. (A git clone is the same: both folders are always gitignored.) The `@fbs-to-agy-export` workflow usually does this for you; if you're going the manual route, or `npm run dev` fails with `next: command not found` / `Cannot find module`, do it yourself from the project root:
+The Studio export doesn't include `node_modules/` or `.next/` — and if you skipped them deliberately per the note above, good — so nothing runs until you install dependencies. (A git clone is the same: both folders are always gitignored.) The `@fbs-to-agy-export` workflow usually does this for you; if you're going the manual route, or `npm run dev` fails with `next: command not found` / `Cannot find module`, do it yourself in Antigravity's terminal, from the project root:
 
 ```bash
 npm install
 ```
 
-This reads `package.json`, resolves every dependency, downloads them into `node_modules/`, and writes (or updates) `package-lock.json`. Expect it to take a minute or two the first time and to print the same kind of deprecation warnings as the Firebase CLI install did — `added N packages` at the end is what counts. A few things to know:
+This reads `package.json`, resolves every dependency, downloads them into `node_modules/`, and writes (or updates) `package-lock.json`. Expect it to take a minute or two the first time and to print the same kind of deprecation warnings as the Firebase CLI install did — `added N packages` at the end is what counts. **Went wrong:** it ends with `npm error` lines; the first of them usually names the package that failed. Keep the terminal open while it runs. A few things to know:
 
 - **`npm ci` vs `npm install`** — if a `package-lock.json` is already present, `npm ci` installs *exactly* what the lockfile says and fails loudly if `package.json` disagrees. It's what CI uses (Section 10) and what you want when reproducing a known-good state. `npm install` is the everyday command and is what updates the lockfile when you add or change dependencies.
 - **Check which package manager the project uses first.** A `pnpm-lock.yaml` means `pnpm install`; `yarn.lock` means `yarn`; `bun.lockb` means `bun install`. Mixing managers produces a second lockfile and subtle version drift. Studio-generated projects use npm.
@@ -305,11 +363,12 @@ This reads `package.json`, resolves every dependency, downloads them into `node_
 
 ### Preview locally
 
-Open **Run and Debug** in the left sidebar and click play (F5), or run `npm run dev` in the terminal. Studio-generated Next.js apps usually serve on `http://localhost:9002`; after the export the port is often reset to Next.js's default of `3000`. Read the terminal — it prints the URL. Confirm the app loads and can read from your live Firestore before going further.
+In Antigravity, open **Run and Debug** in the left sidebar and click play (F5), or run `npm run dev` in Antigravity's terminal. (`npm run dev` starts your app on your own computer for testing.) Studio-generated Next.js apps usually serve on `http://localhost:9002`; after the export the port is often reset to Next.js's default of `3000`. Read the terminal — it prints the URL. In your browser, confirm the app loads at that URL (click in the address bar, type the URL, such as `localhost:3000`, and press **Enter**) and can read from your live Firestore before going further.
 
 Two things about that terminal that confuse people the first time:
 
-- **It looks frozen. It isn't.** `next dev` is a persistent server. Once you see `✓ Ready in 359ms` and a `Local:` URL, it's up and waiting for requests. It only prints more when you open the URL in a browser, at which point routes compile on demand and you'll see lines like `GET / 200`. Close it with `Ctrl+C` when you're done.
+- **It looks frozen. It isn't.** `next dev` is a persistent server. Once you see `✓ Ready in 359ms` and a `Local:` URL, it's up and waiting for requests. It only prints more when you open the URL in a browser, at which point routes compile on demand and you'll see lines like `GET / 200`. Close it with `Ctrl+C` when you're done. Keep it running while you test: the app stops answering once it's closed.
+- **Went wrong:** `next: command not found` or `Cannot find module` means the dependencies aren't installed (see the part above). An `EADDRINUSE` error means another program already uses that port; close the other terminal that runs the app, or the program it names.
 - **`⚠ Slow filesystem detected`** is an informational note from Next.js, common when the project lives on a secondary or external drive. It doesn't stop anything.
 - **It can stop at a security notice** saying the installed Next.js version is affected by a known security vulnerability and an upgrade is available, with a menu: **Upgrade now**, **Skip**, or **Skip until next version**. For a quick local test, press the **Down arrow** to **Skip**, then **Enter**, and the server starts.
   - **Don't upgrade from that menu.** Upgrade Next.js straight after your test instead, as its own change, checked and deployed like any other.
@@ -317,7 +376,7 @@ Two things about that terminal that confuse people the first time:
 
 ### Lock down `.gitignore` before your first commit
 
-The export doesn't necessarily leave you with a git repository, so this is the moment to make sure nothing sensitive can be committed later. Ask the agent — *"make sure `.gitignore` blocks env files, service account keys, Firebase credentials, and debug logs"* — or add these yourself:
+The export doesn't necessarily leave you with a git repository, so this is the moment to make sure nothing sensitive can be committed later. Ask the agent — *"make sure `.gitignore` blocks env files, service account keys, Firebase credentials, and debug logs"* — or add these yourself. To do that, open `.gitignore` from the project's file list in Antigravity (if there's none, create a file with exactly that name in the project's root folder), paste these lines at the end, and save with **Ctrl+S**:
 
 ```gitignore
 # secrets and local environment
@@ -347,29 +406,35 @@ tmp/
 
 The agent may also propose ignoring `firestore.rules` and `.firebaserc`. Think twice before accepting. Neither contains a secret — `.firebaserc` is just your project ID, and rules are access policy, not credentials — and **the CI workflows in Section 10 need `firestore.rules` in the repository** to test and deploy it. If your repo is private, commit both. Ignore them only if the repo is public and you'd rather not advertise your data model; then keep a copy somewhere safe, because losing the rules file means reconstructing it from the console.
 
-Note that "confirm no secrets are in source" checks are meaningless until `git init` has actually run — the agent can only check what git tracks. If you haven't initialized a repo yet, do it now (`git init`), then check `git status` and make sure `.env.local` and friends aren't listed.
+Note that "confirm no secrets are in source" checks are meaningless until `git init` has actually run — the agent can only check what git tracks. If you haven't initialized a repo yet, do it now in Antigravity's terminal (`git init`), then check `git status` and make sure `.env.local` and friends aren't listed. `git init` makes the folder a git repository, so git can track its files; it answers with a line starting `Initialized empty Git repository`. `git status` lists the files git sees. If the terminal says `git` is not recognized, git isn't installed: install it from [git-scm.com](https://git-scm.com), then open a new terminal.
 
 ### Republish
 
-Once the local preview works:
+Once the local preview works, in Antigravity's Agent pane:
 
 > *"Publish my app"*
 
 When the agent asks to run `firebase deploy`, choose **Yes**. It should detect whether you previously deployed to App Hosting or Hosting and update your existing live URL. If this is the first App Hosting deploy from this machine, it walks you through creating the backend.
 
-**Tell it about your existing backend up front.** In practice the agent doesn't always find the backend Studio created — it may answer the CLI's prompts itself and provision a brand-new one in a different region, leaving you with two backends and a second URL. Before you publish, find out what you have:
+**Tell it about your existing backend up front.** In practice the agent doesn't always find the backend Studio created — it may answer the CLI's prompts itself and provision a brand-new one in a different region, leaving you with two backends and a second URL. Before you publish, find out what you have, in Antigravity's terminal:
 
 ```bash
 firebase apphosting:backends:list
 ```
 
-Studio-created backends are usually named `studio` in `us-central1`. Then be explicit:
+This lists the App Hosting backends (the cloud services that build and run your site) in the linked Firebase project, with each one's name and region **(unsure of the exact columns)**. An empty list means there are none yet. An error about no active project means the folder isn't linked: run `firebase use --add` as above.
+
+Studio-created backends are usually named `studio` in `us-central1`. Then, back in the Agent pane, be explicit:
 
 > *"Publish my app to my existing App Hosting backend `studio` in `us-central1`. Don't create a new backend."*
 
-If it already created a stray one, delete it from the console (**App Hosting → backend → Settings**) or with `firebase apphosting:backends:delete <id>` so you aren't billed for two.
+If it already created a stray one, delete it in the Firebase console (a separate website, at console.firebase.google.com), under **App Hosting → backend → Settings**, or with `firebase apphosting:backends:delete <id>` in Antigravity's terminal, so you aren't billed for two.
 
-**If the cloud build fails after a local build succeeded.** The failure message includes a Cloud Build log link; the agent can't open the Cloud Console, so click it yourself and paste the last error into the chat. The most common cause is missing build-time environment variables. Your `firebase.ts` reads `NEXT_PUBLIC_FIREBASE_*` from `process.env`, and Next.js runs that code while prerendering pages during `npm run build` — so the values have to be present in the cloud builder, not just in your local `.env.local`, which is gitignored and never uploaded. The fix is to declare them in `apphosting.yaml`:
+- **Which one is stray:** the backend you didn't make. Compare names and regions in the `backends:list` output: keep the one named `studio` (or the one your live site uses), and delete the new name, usually in a different region.
+- **In the Firebase console:** open your web browser, click in the address bar at the top, type `console.firebase.google.com`, and press **Enter**. Sign in with the same Google account, open your project by its name, then follow the path above, choosing the stray backend by its name.
+- **In the terminal:** replace `<id>` with the stray backend's name from the list. Deleting a backend can't be undone, so check the name twice. If it asks you to confirm, answer yes **(unsure whether it asks)**.
+
+**If the cloud build fails after a local build succeeded.** The failure message includes a Cloud Build log link; the agent can't open the Cloud Console, so click it yourself (it opens in the Google Cloud console, in your browser) and paste the last error back into the Agent chat in Antigravity. The most common cause is missing build-time environment variables. Your `firebase.ts` reads `NEXT_PUBLIC_FIREBASE_*` from `process.env`, and Next.js runs that code while prerendering pages during `npm run build` — so the values have to be present in the cloud builder, not just in your local `.env.local`, which is gitignored and never uploaded. The fix is to declare them in `apphosting.yaml`, back in Antigravity. Open `apphosting.yaml` in your project's root folder, add an `env:` block like this one (or add these entries to the `env:` block it already has), and replace each `value:` with your own. Your values are in the Firebase console, under **Project settings → Your apps**, in your web app's config:
 
 ```yaml
 env:
@@ -389,13 +454,15 @@ env:
 
 Plain `value:` is fine for these — they're the public web config that ships to every browser anyway. Anything actually secret (`GEMINI_API_KEY`, server-side keys) must use `secret:` and Cloud Secret Manager instead; see Section 6, Path A. The second most common cause is a Node runtime mismatch between an older backend and a newer Next.js; the build log will say so.
 
-Then redeploy — `npx firebase-tools deploy` from the terminal, or ask the agent. A successful App Hosting deploy also pushes `firestore.rules`, and the live URL follows the pattern `https://<backend>--<project-id>.<region>.hosted.app`.
+Then redeploy — `npx firebase-tools deploy` from Antigravity's terminal, or ask the agent. A successful App Hosting deploy also pushes `firestore.rules`, and the live URL follows the pattern `https://<backend>--<project-id>.<region>.hosted.app`.
+
+`npx firebase-tools deploy` runs the Firebase CLI's deploy command, which uploads your project and builds it in the cloud. Keep the terminal open until it finishes; the cloud build can take several minutes. **Went well:** it ends with `Deploy complete!` **(unsure for App Hosting deploys)** and you can open the live URL in your browser. **Went wrong:** lines starting with `Error:`, or a Cloud Build log link; follow the steps above for a failed cloud build.
 
 ### What about the files still in Firebase Studio?
 
 After deploying from your machine you'll notice the Studio editor still shows the old files. That's expected: `firebase deploy` uploads directly from your local folder, and nothing syncs back to Studio. There is no need to update it — Studio is being sunset (see the top of this guide) and your local folder is now the source of truth. Don't edit in both places.
 
-What you should do instead is get the local folder under version control so it exists somewhere other than one hard drive:
+What you should do instead is get the local folder under version control so it exists somewhere other than one hard drive. In Antigravity's terminal, in your project's folder:
 
 ```bash
 git init
@@ -404,11 +471,16 @@ git status        # confirm no .env* or key files are staged
 git commit -m "Migrate from Firebase Studio to Antigravity"
 ```
 
+- `git init` makes the folder a git repository (skip it if you already ran it).
+- `git add .` stages every file in the folder (the `.` means "this folder"), skipping what `.gitignore` lists.
+- `git status` lists what's staged, under `Changes to be committed:`. **Went wrong:** a `.env` file or a key file is in that list. Don't commit: add its name to `.gitignore`, run `git rm --cached <file>` (unstages it and keeps the file), and run `git status` again.
+- `git commit -m "..."` saves a snapshot of the staged files, with the message in quotes. **Went well:** a line starting with `[` that names the branch and your message, then how many files changed. **Went wrong:** "Please tell me who you are"; run the two `git config` commands it shows, with your own name and email, then commit again.
+
 Then create a GitHub repo and push. Once it's on GitHub you can also connect the App Hosting backend to the repo for automatic rollouts (Section 10, Path A).
 
 **Publishing from the command line.** Two options, depending on whether you have the GitHub CLI installed.
 
-With `gh` (install from [cli.github.com](https://cli.github.com), then `gh auth login` once):
+With `gh` (install from [cli.github.com](https://cli.github.com), then `gh auth login` once), in Antigravity's terminal:
 
 ```bash
 gh repo create my-app --private --source=. --remote=origin --push
@@ -416,13 +488,22 @@ gh repo create my-app --private --source=. --remote=origin --push
 
 That creates the private repo, adds it as `origin`, and pushes your current branch in one step. Add `--description "..."` if you want one.
 
-Without `gh`: create an empty **private** repository at [github.com/new](https://github.com/new) — leave "Add a README" unchecked so there's nothing to merge — then point your local repo at it and push:
+- `gh auth login` signs the GitHub CLI in and asks several questions. [Section 12 of the custom-domain guide](https://github.com/ImmuneMoon/Connecting-a-Custom-Domain-to-Firebase-App-Hosting#12-signing-in-the-github-command-line) walks through each answer. Answer **Yes** to **Authenticate Git with your GitHub credentials?**, so `git push` uses the same sign-in.
+- In `gh repo create`, replace `my-app` with your repository's name. `--private` keeps it private, `--source=.` uses this folder, `--remote=origin` names the link to GitHub `origin`, and `--push` uploads your commits.
+- **Went well:** it says it created the repository, with its address **(unsure of the exact wording)**. **Went wrong:** "not logged in" means `gh auth login` hasn't run; a "name already exists" error means you already have a repository by that name, so pick another.
+
+Without `gh`: switch to GitHub in your browser and create an empty **private** repository at [github.com/new](https://github.com/new) — leave "Add a README" unchecked so there's nothing to merge — then, back in Antigravity's terminal, point your local repo at it and push. To get there, click in your browser's address bar, type `github.com/new`, press **Enter**, and sign in if asked. Type a **Repository name**, choose **Private**, and choose **Create repository**.
 
 ```bash
 git branch -M main
 git remote add origin https://github.com/<your-username>/my-app.git
 git push -u origin main
 ```
+
+- `git branch -M main` names your branch `main`.
+- `git remote add origin ...` links the folder to the new GitHub repository. Replace `<your-username>` with your GitHub username and `my-app` with the repository name you typed.
+- `git push -u origin main` uploads your commits, and `-u` remembers where, so later pushes are just `git push`.
+- **Went well:** it ends with a line saying branch `main` is set up to track `origin/main`. **Went wrong:** "Repository not found" means the address has a typo; "Authentication failed" means the sign-in was refused (see the next paragraph).
 
 Git will prompt for credentials on the first push over HTTPS; use a personal access token, not your account password (GitHub rejects passwords for git operations). After that first `-u` push, subsequent updates are just:
 
@@ -432,17 +513,19 @@ git commit -m "Describe the change"
 git push
 ```
 
+These stage your changes, save them as a snapshot with a message describing what you changed, and upload it.
+
 Run `git status` before every `git add .` until you trust your `.gitignore` — it's the cheapest secrets audit there is.
 
 You can also hand all of this to the agent (*"commit these changes and push to GitHub"*), but it pauses for permission before each `git push`, so expect to approve it.
 
 **If you use GitHub Desktop**, let the agent run `git init` and stage the files, then do the rest in the app — it's the easiest way to get a *private* repo without touching the `gh` CLI:
 
-1. **File → Add local repository…** (`Ctrl+O`), point it at the project folder.
+1. In GitHub Desktop (press the **Windows key**, type `GitHub Desktop`, and press **Enter**), **File → Add local repository…** (`Ctrl+O`), point it at the project folder.
 2. Your files appear as an initial commit. Review the list — this is your last check that no `.env*` or key files slipped through — then **Commit to main**.
 3. Click **Publish repository**, tick **Keep this code private**, add a description, and publish.
 
-Before that first commit, also ignore the things that only mattered in Studio or to the agent and don't contribute to the build: the `.idx/` folder (Studio's workspace config, dead weight now), `CLAUDE.md` or other AI-assistant notes, and `.claude/`. Ask the agent to add them to `.gitignore` *and* unstage them — adding a pattern to `.gitignore` doesn't remove files that are already staged.
+Before that first commit, also ignore the things that only mattered in Studio or to the agent and don't contribute to the build: the `.idx/` folder (Studio's workspace config, dead weight now), `CLAUDE.md` or other AI-assistant notes, and `.claude/`. In Antigravity, ask the agent to add them to `.gitignore` *and* unstage them — adding a pattern to `.gitignore` doesn't remove files that are already staged.
 
 ### Coming back to this project later
 
@@ -463,9 +546,11 @@ Continue at Section 5.
 
 Do this in the [Firebase console](https://console.firebase.google.com) first: **Add project**, name it, decide on Analytics. If you plan to use App Hosting (the default for Next.js), upgrade to the **Blaze** plan now — App Hosting requires it.
 
+To get there, open your web browser, click in the address bar at the top, type `console.firebase.google.com`, and press **Enter**. Sign in with the same Google account you used for `firebase login`. The project's name is up to you; Firebase shows the **project ID** it makes from it, which later steps call `<project-id>`. Upgrading to Blaze asks for a billing account **(unsure of the exact screens)**.
+
 ### Scaffold the app
 
-Pick a framework. These are the three the Firebase tooling supports best:
+Pick a framework. These are the three the Firebase tooling supports best. In a terminal (PowerShell on Windows), in the folder where you keep your projects. On Windows: in File Explorer, open that folder, click in the address bar at the top, type `powershell`, and press **Enter**. A PowerShell window opens in that folder. Run **only one** of these lines, the one for your framework:
 
 ```bash
 # Next.js (App Router, TypeScript) — best fit for App Hosting
@@ -476,17 +561,25 @@ npm create vite@latest my-app -- --template react-ts
 npx @angular/cli@latest new my-app
 ```
 
-Each scaffolder runs `npm install` for you as its last step, so `node_modules/` is already populated. If you cloned an existing repo instead of scaffolding, run `npm install` first (details under "Install the project's dependencies" in Section 3). Then open the folder in Antigravity.
+- Each line downloads a project generator (a "scaffolder") and makes a new folder called `my-app` with a starter app in it. Replace `my-app` with your app's name, in lowercase with dashes.
+- `--typescript --app --eslint` asks Next.js for TypeScript, its App Router, and a code checker. `-- --template react-ts` asks Vite for React with TypeScript.
+- If npm asks `Ok to proceed? (y)`, press **Enter**.
+- The generator may ask more questions, which change between versions **(unsure which)**. Pressing **Enter** accepts the suggested answer. If Angular asks about server-side rendering (SSR), your answer decides Section 6: **No** fits static Hosting, **Yes** fits App Hosting.
+- **Went well:** it ends without errors and names the new folder; Next.js prints `Success! Created my-app at` followed by the folder's path. **Went wrong:** lines starting with `npm error` or `Error`; read the first one. Keep the window open until it finishes.
+
+Each scaffolder runs `npm install` for you as its last step, so `node_modules/` is already populated. If you cloned an existing repo instead of scaffolding, run `npm install` first (details under "Install the project's dependencies" in Section 3). Then switch to Antigravity and open the folder (**File → Open Folder…**, then choose the new `my-app` folder, or the name you gave it).
 
 ### Initialize Firebase — Option A, agent-driven
 
-With the Firebase Bundle and MCP server installed (Section 2), prompt:
+With the Firebase Bundle and MCP server installed (Section 2), prompt in Antigravity's Agent pane:
 
 > *"Initialize Firebase in this project using my `<project-id>` project. Set up Firestore, Authentication with Google sign-in, and the local emulators."*
 
-The agent will register a web app in your Firebase project (or reuse one), fetch its config, write the SDK initialization code, create `firebase.json` / `.firebaserc` / `firestore.rules`, and present a plan before executing. Review it, then approve.
+Replace `<project-id>` with your project's ID from the Firebase console. The agent will register a web app in your Firebase project (or reuse one), fetch its config, write the SDK initialization code, create `firebase.json` / `.firebaserc` / `firestore.rules`, and present a plan before executing. Review it, then approve.
 
 ### Initialize Firebase — Option B, manual
+
+In Antigravity's terminal, in your project's folder:
 
 ```bash
 firebase init
@@ -494,11 +587,23 @@ firebase init
 
 Select the features you need. For a typical app: **Firestore**, **Emulators**, and either **App Hosting** or **Hosting**. Accept the defaults for rules and index file names.
 
-Then register a web app and grab its config from **Project settings → Your apps → Add app (Web)** in the console, and initialize the SDK:
+`firebase init` sets up Firebase in this folder: it writes `firebase.json`, `.firebaserc` and the files each feature needs. It asks questions in this order; the wording can differ between CLI versions **(unsure of the exact wording)**:
+1. **Are you ready to proceed?** Press **Enter** for yes.
+2. **Which Firebase features do you want to set up for this directory?** Use the **arrow keys** to move, **Space** to tick each feature above, and **Enter** to confirm.
+3. **Project setup:** choose **Use an existing project**, then your project's ID.
+4. **Firestore:** it asks which files to use for rules and indexes, showing `firestore.rules` and `firestore.indexes.json`. Press **Enter** for each. If the database doesn't exist yet, it may also ask for its location **(unsure)**; pick the region nearest your users.
+5. **Emulators:** tick **Authentication** and **Firestore**, then press **Enter** at each port question to keep the suggested port (9099 and 8080). Answer yes to the Emulator UI, and yes to downloading the emulators now.
+6. **Hosting or App Hosting:** these ask about your build folder or backend. For Hosting, the public folder is the build output named in Section 6, Path B (such as `dist` or `out`). For App Hosting, see Section 6, Path A, and don't create a new backend if you already have one.
+
+**Went well:** it ends with `Firebase initialization complete!` **(unsure)**. **Went wrong:** an `Error:` line; read it, and run `firebase init` again once fixed.
+
+Then switch to the Firebase console (a separate website, at console.firebase.google.com), register a web app and grab its config from **Project settings → Your apps → Add app (Web)**. Give the web app a nickname you'll recognise; later steps find it by that name. The config it shows holds the six values below (`apiKey`, `authDomain` and so on). Keep that tab open. Back in Antigravity's terminal, initialize the SDK:
 
 ```bash
 npm install firebase
 ```
+
+This adds the Firebase web SDK (the code your app uses to talk to Firebase) to the project. It ends with `added N packages` when it works. Then, in Antigravity, create the file named in the first line below and paste this in:
 
 ```javascript
 // src/lib/firebase.ts (or .js)
@@ -516,6 +621,7 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+export const firebaseApp = app; // App Check needs the app itself (Section 7)
 export const db = getFirestore(app);
 export const auth = getAuth(app);
 
@@ -526,11 +632,11 @@ if (process.env.NODE_ENV === 'development') {
 }
 ```
 
-(For Vite, use `import.meta.env.VITE_*` instead of `process.env.NEXT_PUBLIC_*`.) Put the values in `.env.local` and keep that file out of git. The web API key is not a secret — it's shipped to every browser — but keeping config out of source is still good hygiene.
+(For Vite, use `import.meta.env.VITE_*` instead of `process.env.NEXT_PUBLIC_*`.) Put the values in `.env.local` and keep that file out of git. To do that, create a file named `.env.local` in the project's root folder, with one line per value: the variable's name, `=`, and the value from the Firebase console, such as `NEXT_PUBLIC_FIREBASE_PROJECT_ID=your-project`. The `.gitignore` lines in Section 3 keep it out of git. The web API key is not a secret — it's shipped to every browser — but keeping config out of source is still good hygiene.
 
 ### Build features with the agent
 
-From here, development is prompt-driven. Some starting points:
+From here, development is prompt-driven, in Antigravity's Agent pane. Some starting points:
 
 > *"Create a `users` collection with a signup form that stores email and username in Firestore. Validate the inputs client-side and write matching security rules."*
 
@@ -544,7 +650,7 @@ Continue at Section 5.
 
 ## 5. Working With the Agent: Prompts That Do Real Work
 
-These prompts apply to both paths. Phrase them your own way; the agent understands intent, not incantations.
+These prompts go in Antigravity's Agent pane and apply to both paths. Phrase them your own way; the agent understands intent, not incantations.
 
 **Audit security rules**
 
@@ -570,7 +676,12 @@ Worth accepting. Just understand what it does and doesn't do: Firestore grants a
 
 > *"Start the Firestore emulator and write a rules unit test that proves an anonymous user cannot read `/users/{id}`."*
 
-Or do it yourself with `firebase emulators:start --only firestore` and use the Emulator UI at `http://localhost:4000`, which has a rules playground. Section 9 has a full test harness.
+Or do it yourself in Antigravity's terminal with `firebase emulators:start --only firestore` and use the Emulator UI in your browser at `http://localhost:4000`, which has a rules playground. Section 9 has a full test harness.
+
+- `firebase emulators:start --only firestore` starts a copy of Firestore on your own computer (`--only firestore` skips the other emulators). Opening the terminal is under "Antigravity's terminal" in Section 2.
+- **Went well:** it prints `All emulators ready! It is now safe to connect your app.` with a table of ports. Then, in your browser, click in the address bar, type `localhost:4000`, and press **Enter**.
+- **Went wrong:** an error about Java means it isn't installed (see Section 1). An error about a port (such as 8080) usually means the emulator is already running in another terminal.
+- Keep the terminal open while you use the emulator. Press **Ctrl+C** in it to stop it.
 
 **Pre-deploy check**
 
@@ -582,7 +693,9 @@ Reading the result: a `next build` that logs warnings about large images or PDFs
 
 > *"Publish my app"* — full deploy (build + hosting + rules).
 
-> *"Deploy only my Firestore rules"* — or run `firebase deploy --only firestore:rules` yourself. This replaces the live rules immediately; there is no staging step for rules.
+> *"Deploy only my Firestore rules"* — or run `firebase deploy --only firestore:rules` yourself in Antigravity's terminal. This replaces the live rules immediately; there is no staging step for rules.
+
+`firebase deploy --only firestore:rules` uploads `firestore.rules` and nothing else. **Went well:** it says the rules file compiled successfully and ends with `Deploy complete!`. **Went wrong:** it lists errors with line numbers in `firestore.rules`, and the live rules stay as they were; fix those lines (or ask the agent to) and run it again.
 
 **When the agent gets it wrong**
 
@@ -606,13 +719,15 @@ This is the decision that shapes everything downstream, so make it deliberately.
 
 ### Path A — App Hosting
 
-App Hosting is configured with an `apphosting.yaml` in your project root, not `firebase.json`. If the export didn't leave one behind, scaffold it:
+App Hosting is configured with an `apphosting.yaml` in your project root, not `firebase.json`. If the export didn't leave one behind, scaffold it in Antigravity's terminal, in your project's folder:
 
 ```bash
 firebase init apphosting
 ```
 
-A minimal `apphosting.yaml`:
+This sets up App Hosting in the folder and writes `apphosting.yaml`. It asks about your backend **(unsure of the exact questions)**. If it offers an existing backend and you have one (such as `studio`), choose it by that name rather than creating another. It ends without `Error:` lines when it works.
+
+A minimal `apphosting.yaml` (open it in Antigravity, from the project's root folder):
 
 ```yaml
 runConfig:
@@ -632,7 +747,7 @@ env:
     secret: gemini-api-key
 ```
 
-Create the secret with `firebase apphosting:secrets:set gemini-api-key`. It asks for the value, then, when it creates the secret, three questions, in this order (Firebase CLI 15.29):
+Create the secret in Antigravity's terminal, in your project's folder, with `firebase apphosting:secrets:set gemini-api-key`. This stores a value in Cloud Secret Manager under the name `gemini-api-key` (use your own secret's name). It asks for the value, then, when it creates the secret, three questions, in this order (Firebase CLI 15.29):
 
 1. **"Is this secret for production or only local testing?"**
    - **Production** (the default): for your live site. It goes on to the next two questions.
@@ -648,19 +763,19 @@ Create the secret with `firebase apphosting:secrets:set gemini-api-key`. It asks
 
 Then it prints how to give more people or backends access later, with `firebase apphosting:secrets:grantaccess gemini-api-key`. Its hint says `--email`, but the command's own option is `--emails` **(unsure whether both work)**; `--backend <backend-id>` is the same in both.
 
-**In Windows PowerShell, paste the value with a right-click.** The value prompt hides what you type, and **Ctrl+V** often pastes nothing there. The command then fails with HTTP 400, "Secret Payload cannot be empty". Right-click once to paste, then press **Enter**. The empty try still creates the secret, so run the command again and accept adding a new version.
+**In Windows PowerShell, paste the value with a right-click.** The value prompt hides what you type, and **Ctrl+V** often pastes nothing there. The command then fails with HTTP 400, "Secret Payload cannot be empty". Right-click once to paste, then press **Enter**. The empty try still creates the secret, so run the command again and accept adding a new version. Once the secret is saved, close any browser tab or file you copied the key from.
 
-**Check the backend can read the secret, after every `secrets:set`.** After a failed first try, the empty try stops before granting access, and the second run only adds a version. **The command asks its questions only when it creates the secret.** If the secret already exists, from an earlier try or made some other way, it only adds the new value, and grants nothing. That's the likely reason one `secrets:set` once skipped every question with no failure at all **(unsure)**, so check after every `secrets:set`. The next build then fails with code 9, "Error resolving secret version". Check with `gcloud secrets get-iam-policy gemini-api-key --project <project-id>`: the list should include the App Hosting service accounts (their addresses include `firebase-app-hosting` or `firebaseapphosting`). If they're missing, run `firebase apphosting:secrets:grantaccess gemini-api-key --backend <backend-id>`, then roll out again.
+**Check the backend can read the secret, after every `secrets:set`.** After a failed first try, the empty try stops before granting access, and the second run only adds a version. **The command asks its questions only when it creates the secret.** If the secret already exists, from an earlier try or made some other way, it only adds the new value, and grants nothing. That's the likely reason one `secrets:set` once skipped every question with no failure at all **(unsure)**, so check after every `secrets:set`. The next build then fails with code 9, "Error resolving secret version". Check in the same terminal with `gcloud secrets get-iam-policy gemini-api-key --project <project-id>` (it lists who may read the secret; it needs the Google Cloud CLI, `gcloud`, installed and signed in, and `<project-id>` replaced with yours): the list should include the App Hosting service accounts (their addresses include `firebase-app-hosting` or `firebaseapphosting`). If they're missing, run `firebase apphosting:secrets:grantaccess gemini-api-key --backend <backend-id>`, then roll out again. (`grantaccess` lets the backend's service account read the secret; `<backend-id>` is the backend's name from `firebase apphosting:backends:list`.)
 
 Your public `NEXT_PUBLIC_FIREBASE_*` config also belongs in this file, as plain `value:` entries. The cloud builder doesn't see your `.env.local`, and Next.js needs those values while prerendering, so a build that passes locally will fail in the cloud without them (the full fix is under "Republish" in Section 3).
 
-**First deploy from the CLI.** `firebase deploy` walks you through a few prompts when it can't find a backend: pick a **region** (match your Firestore region — usually `us-central1` — unless you have a reason not to), accept the default **Node.js runtime**, and confirm the backend name. If a Studio-created backend already exists, don't create a new one — `firebase apphosting:backends:list` shows what's there, and the agent needs to be told about it explicitly.
+**First deploy from the CLI.** In Antigravity's terminal, `firebase deploy` walks you through a few prompts when it can't find a backend: pick a **region** (match your Firestore region — usually `us-central1` — unless you have a reason not to), accept the default **Node.js runtime**, and confirm the backend name. If a Studio-created backend already exists, don't create a new one — `firebase apphosting:backends:list` shows what's there, and the agent needs to be told about it explicitly. Keep the terminal open until the deploy finishes; success and failure look as described under "Republish" in Section 3.
 
 Then either let the agent handle it (`Publish my app`) or connect the backend to GitHub yourself — see Section 10, Path A.
 
 ### Path B — Firebase Hosting (static)
 
-Your `firebase.json` maps the build output directory to Hosting. Pick the block that matches your framework.
+Your `firebase.json` maps the build output directory to Hosting. Pick the block that matches your framework. In Antigravity, open `firebase.json` from the project's root folder and put the block's `"hosting"` part in it, next to any keys already there (don't delete the others).
 
 **Vite / React** — build output is `dist`:
 
@@ -707,7 +822,7 @@ Your `firebase.json` maps the build output directory to Hosting. Pick the block 
 
 ## 7. Production Firestore Security Rules
 
-Create `firestore.rules` in the project root. This schema isolates per-user documents, validates input shape at the database boundary, and prevents ownership transfer on posts.
+In Antigravity, create `firestore.rules` in the project root. This schema isolates per-user documents, validates input shape at the database boundary, and prevents ownership transfer on posts.
 
 ```javascript
 rules_version = '2';
@@ -780,7 +895,7 @@ Register the rules file in `firebase.json` so both the emulator and `firebase de
 }
 ```
 
-If you don't have a `firestore.indexes.json` yet, `firebase init firestore` creates both files.
+If you don't have a `firestore.indexes.json` yet, `firebase init firestore` (run in Antigravity's terminal) creates both files. It asks which file names to use for the rules and the indexes; press **Enter** to keep `firestore.rules` and `firestore.indexes.json`. If it asks whether to overwrite your existing `firestore.rules`, answer **No**, so the rules above are kept **(unsure of the exact wording)**.
 
 ### Add App Check with reCAPTCHA
 
@@ -790,7 +905,7 @@ Two things have changed from older instructions:
 - **App Check no longer makes the reCAPTCHA key for you.** It asks you to paste one you've already made, so you make the key first, in the Google Cloud console.
 - **reCAPTCHA Enterprise is now called Fraud Defense** in both consoles, shown as "Fraud Defense (formerly known as reCAPTCHA Enterprise)".
 
-**Make the key** in the Google Cloud console, with your Firebase project selected:
+**Make the key** in the Google Cloud console (a separate website, at console.cloud.google.com), with your Firebase project selected. To get there, open your web browser, click in the address bar at the top, type `console.cloud.google.com`, and press **Enter**. Sign in with the Google account that owns your Firebase project. If another project is shown at the top of the page, click its name there and choose your Firebase project by its name or ID.
 
 1. In the search bar at the top, type **reCAPTCHA**, and choose **Fraud Defense** (a product page, under Security).
 2. **The first time, it shows the "reCAPTCHA Enterprise API" page with an Enable button.** Choose **Enable**. The Fraud Defense dashboard then opens, with **Dashboard**, **Keys**, **Attacks** and **Recommendations** tabs.
@@ -806,28 +921,30 @@ Two things have changed from older instructions:
 
 **The site key is public.** Every visitor's browser sees it, so it's fine in your site's settings as a `NEXT_PUBLIC_` value. It isn't an API key, and it isn't a secret.
 
-**Register your web app with App Check**, in the Firebase console:
+**Register your web app with App Check.** Switch to the Firebase console (a separate website, at console.firebase.google.com): open a new browser tab (**Ctrl+T**), type `console.firebase.google.com` in the address bar, press **Enter**, and open your project by its name. Then:
 
 1. Open **App Check**, either from **Project shortcuts** in the left menu or under **Security**.
-2. On the **Apps** tab, choose **Register** next to your web app.
+2. On the **Apps** tab, choose **Register** next to your web app (the one with the nickname you gave it when you registered it).
 3. Open **Fraud Defense (formerly known as reCAPTCHA Enterprise)**, and paste the site key into **reCAPTCHA Enterprise site key**.
 4. Leave **Token time to live** at **1 hour**, and **Advanced settings** closed. Choose **Save**.
 
 **Went well:** the **Apps** tab shows your web app with the provider **Fraud Defense** and the status **Registered**. On the **APIs** tab, nothing changes: Cloud Firestore still shows **Unenforced**, and Authentication **Monitoring**. That's how it should stay for now.
 
-**Then your site sends App Check tokens.** Add the site key to `apphosting.yaml` as a plain value named `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`. Then start App Check in the browser:
+**Then your site sends App Check tokens.** Back in Antigravity, add the site key to `apphosting.yaml` as a plain value named `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`. That's one more entry under `env:`, like the ones under "Republish" in Section 3: `variable: NEXT_PUBLIC_RECAPTCHA_SITE_KEY` and `value:` your site key. Then start App Check in the browser:
 
 - **Only where it's needed.** Google's script reads signals from the visitor's browser, so start it only on the pages that call Firebase or a checked route, such as the sign-in page. Don't import it anywhere else.
 - **Only in the browser, with a site key.** On the server it does nothing.
 - **Not against the emulators.** They have no App Check, so leave it off when the Auth emulator is in use. No debug token is needed then.
 
+In Antigravity, create each file named in a code block's first comment line, and paste the block into it.
+
 ```javascript
-// lib/app-check-client.js: the browser side of App Check.
+// lib/app-check-client.js, next to firebase.ts: the browser side of App Check.
 // Import it only on the pages that need it, such as sign-in.
 import {
   initializeAppCheck, ReCaptchaEnterpriseProvider, getLimitedUseToken,
 } from "firebase/app-check";
-import { firebaseApp } from "./firebase-client.mjs"; // your Firebase app, or null
+import { firebaseApp } from "./firebase"; // the app from firebase.ts (Section 4)
 
 const SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ?? "";
 const MIN_SITE_KEY_LENGTH = 20;
@@ -869,10 +986,12 @@ await fetch("/api/trial/start", {
 });
 ```
 
+This snippet goes in your page's own code, where the protected action starts (such as a "start trial" button's handler).
+
 On the server, with the Firebase Admin SDK:
 
 ```javascript
-// lib/app-check-server.js: checks a single-use App Check token on the server.
+// lib/app-check-server.js, next to firebase.ts: checks a single-use token on the server.
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAppCheck } from "firebase-admin/app-check";
 
@@ -895,7 +1014,8 @@ export async function isFreshAppCheckToken(token) {
 
 ```javascript
 // app/api/trial/start/route.js: a route that checks App Check itself.
-import { isFreshAppCheckToken } from "./app-check-server.mjs";
+// Four folders up from start/ is the folder that holds lib/, with or without src/.
+import { isFreshAppCheckToken } from "../../../../lib/app-check-server";
 
 export async function POST(request) {
   if (process.env.TRIAL_SWITCH !== "on") return new Response(null, { status: 404 });
@@ -923,7 +1043,7 @@ export async function POST(request) {
 
 **If your site uses reCAPTCHA, say so in your Privacy Policy:** what it reads, a link to Google's privacy policy and terms, and your legal basis for using it. This isn't legal advice; check your own policy's wording.
 
-**Don't enforce anything yet.** Leave every API on **Monitoring** or **Unenforced**, and watch **App Check**, then **APIs**, for a few days. Verified requests should climb as people use the site. Right after switching on, it's normal to see Authentication at **0%** verified and **100%** unverified, and no numbers for Firestore yet: verified requests only appear once people sign in after the change.
+**Don't enforce anything yet.** Leave every API on **Monitoring** or **Unenforced**, and watch **App Check**, then **APIs**, in the Firebase console for a few days. Verified requests should climb as people use the site. Right after switching on, it's normal to see Authentication at **0%** verified and **100%** unverified, and no numbers for Firestore yet: verified requests only appear once people sign in after the change.
 - Only consider **Enforce** once nearly all requests are verified.
 - **Enforcing Authentication blocks anything that doesn't send tokens:** older app versions, scripts, and some privacy add-ons. Enforcing too early can stop people signing in.
 
@@ -937,7 +1057,7 @@ The Local Emulator Suite lets you develop and test against Firestore without tou
 
 ### Configure the emulators
 
-Add an `emulators` block to `firebase.json` (merge with existing keys; don't overwrite the file):
+In Antigravity, add an `emulators` block to `firebase.json` (merge with existing keys; don't overwrite the file):
 
 ```json
 {
@@ -949,17 +1069,26 @@ Add an `emulators` block to `firebase.json` (merge with existing keys; don't ove
 }
 ```
 
-Or run `firebase init emulators` and pick Firestore, Authentication, and the UI.
+Or run `firebase init emulators` in Antigravity's terminal and pick Firestore, Authentication, and the UI. (Opening the terminal is under "Antigravity's terminal" in Section 2.) It asks, in this order **(unsure of the exact wording)**:
+1. **Which Firebase emulators do you want to set up?** Use the **arrow keys** and **Space** to tick **Authentication** and **Firestore**, then press **Enter**.
+2. **Which port for each emulator?** Type `9099` for Authentication and `8080` for Firestore, or press **Enter** if those are already suggested.
+3. **Would you like to enable the Emulator UI?** Yes.
+4. **Which port for the Emulator UI?** Type `4000`.
+5. **Would you like to download the emulators now?** Yes.
+
+It writes the `emulators` block above into `firebase.json` for you.
 
 ### Write the seed script
 
-Install the Admin SDK as a dev dependency — it's only used for seeding, never in the browser bundle:
+In Antigravity's terminal, in your project's folder, install the Admin SDK as a dev dependency — it's only used for seeding, never in the browser bundle:
 
 ```bash
 npm install --save-dev firebase-admin
 ```
 
-Create `scripts/seed.js`:
+`--save-dev` records it as a development-only package in `package.json`. It ends with `added N packages` when it works.
+
+Create `scripts/seed.js`: in Antigravity, make a folder named `scripts` in the project's root folder, create a file named `seed.js` inside it, and paste this in:
 
 ```javascript
 const { initializeApp } = require('firebase-admin/app');
@@ -1010,23 +1139,29 @@ runSeeding().catch((err) => {
 
 ### Capture a reusable snapshot
 
-1. Start the emulators:
+1. In Antigravity's terminal, in your project's folder, start the emulators:
 
    ```bash
    firebase emulators:start --project demo-antigravity-migration
    ```
 
-2. In a second terminal, run the seed script:
+   This starts the emulators for the emulator-only `demo-` project. Wait for `All emulators ready! It is now safe to connect your app.` in this terminal. **Leave it running**: the next two steps need it.
+
+2. In a second terminal in Antigravity, also in your project's folder, run the seed script:
 
    ```bash
    node scripts/seed.js
    ```
 
-3. In a third terminal, export the emulator state to disk:
+   This runs the seed script, which writes the two sample users into the emulator. **Went well:** it prints `Seeding local Firestore...` and then `Done.` **Went wrong:** an error mentioning `ECONNREFUSED` means the emulators in the first terminal aren't running; `Cannot find module` means `firebase-admin` isn't installed (see above).
+
+3. In a third terminal in Antigravity, also in your project's folder, export the emulator state to disk:
 
    ```bash
    firebase emulators:export ./firebase-seed-data --project demo-antigravity-migration
    ```
+
+   This saves everything in the running emulators to a folder named `firebase-seed-data` in your project. **Went well:** it says the export is complete **(unsure of the exact wording)**, and the folder appears in the project's file list. You can close the second and third terminals now.
 
 4. From now on, start with the snapshot loaded — and persist any changes you make during the session on exit:
 
@@ -1036,6 +1171,11 @@ runSeeding().catch((err) => {
      --import=./firebase-seed-data \
      --export-on-exit
    ```
+
+   - First stop the emulators still running in the first terminal: click in it and press **Ctrl+C**.
+   - `--import=./firebase-seed-data` loads the snapshot at start. `--export-on-exit` saves your changes back to it when you stop the emulators.
+   - The `\` at each line's end joins the lines in macOS and Linux terminals. **PowerShell, the usual terminal on Windows, doesn't treat `\` that way:** type the command on one line, leaving out the three `\` characters.
+   - Stop the emulators with **Ctrl+C**, not by closing the terminal, so the export on exit runs.
 
 Add `firebase-seed-data/` to `.gitignore` unless you want the fixture committed.
 
@@ -1047,23 +1187,27 @@ The `@firebase/rules-unit-testing` library runs your real `firestore.rules` agai
 
 ### Install
 
+In Antigravity's terminal, in your project's folder:
+
 ```bash
 npm install --save-dev jest @firebase/rules-unit-testing
 ```
 
-Add a script to `package.json`. `emulators:exec` boots the Firestore emulator, runs the command, then shuts it down:
+This installs Jest (a test runner) and Firebase's rules-testing library, as development-only packages. It ends with `added N packages` when it works.
+
+Add a script to `package.json`. `emulators:exec` boots the Firestore emulator, runs the command, then shuts it down. In Antigravity, open `package.json` from the project's root folder and add the `"test:rules"` line inside the `"scripts"` block it already has (don't add a second `"scripts"` block). Put a comma after the line before it:
 
 ```json
 {
   "scripts": {
-    "test:rules": "firebase emulators:exec --only firestore --project demo-antigravity-migration 'jest --runInBand'"
+    "test:rules": "firebase emulators:exec --only firestore --project demo-antigravity-migration \"jest --runInBand\""
   }
 }
 ```
 
 ### Write the tests
 
-Create `firestore.test.js` in the project root:
+Create `firestore.test.js` in the project root (in Antigravity, create the file and paste this in):
 
 ```javascript
 const {
@@ -1144,11 +1288,15 @@ describe('users collection', () => {
 });
 ```
 
-Run:
+Run, in Antigravity's terminal:
 
 ```bash
 npm run test:rules
 ```
+
+This runs the `test:rules` script you added: it starts the emulator, runs the tests, and stops the emulator by itself, so the terminal is free again when it ends.
+- **Went well:** Jest's summary reads `Tests:` followed by `6 passed, 6 total`.
+- **Went wrong:** tests marked as failed, each with its name. A failed test means `firestore.rules` allows or denies something it shouldn't; the test's name says which. An error about Java means Java isn't installed (see Section 1).
 
 ---
 
@@ -1158,23 +1306,27 @@ npm run test:rules
 
 App Hosting has GitHub integration built into the backend itself. There's nothing to write in `.github/workflows/`.
 
-1. Push your project to a GitHub repository.
-2. In the Firebase console go to **Hosting & Serverless → App Hosting → Get started** (or run `firebase apphosting:backends:create`).
-3. **Connect to GitHub**, authorize the Firebase GitHub app, and pick the repo.
+1. Push your project to a GitHub repository (from Antigravity's terminal or GitHub Desktop, as in Section 3).
+2. Switch to the Firebase console (a separate website, at console.firebase.google.com) and go to **Hosting & Serverless → App Hosting → Get started** (or run `firebase apphosting:backends:create` in Antigravity's terminal). To get there, open your web browser, click in the address bar at the top, type `console.firebase.google.com`, press **Enter**, and open your project by its name. The terminal command asks the same things as the console's steps below **(unsure of its exact questions)**.
+3. **Connect to GitHub**, authorize the Firebase GitHub app, and pick the repo. GitHub opens in a window or tab to ask for the authorization; sign in there if asked. Pick the repo by the name you gave it on GitHub.
 4. Set the **root directory** (where `package.json` lives, usually `/`) and the **live branch** (usually `main`).
 5. Leave **automatic rollouts** enabled.
 
-From then on, every push to the live branch triggers a Cloud Build and a rollout. You can disable auto-rollouts in the backend's **Deployment settings** tab and trigger manually instead with:
+From then on, every push to the live branch triggers a Cloud Build and a rollout. You can disable auto-rollouts in the backend's **Deployment settings** tab in the Firebase console, and trigger manually instead, from Antigravity's terminal, with:
 
 ```bash
 firebase apphosting:rollouts:create BACKEND_ID --project PROJECT_ID
 ```
 
-**Firestore rules aren't part of an App Hosting rollout.** Deploy them separately when they change:
+This starts a new build and rollout of your live branch by hand. Replace `BACKEND_ID` with your backend's name (from `firebase apphosting:backends:list`) and `PROJECT_ID` with your Firebase project's ID. It may ask which branch or commit to roll out **(unsure)**; choose your live branch, usually `main`. Keep the terminal open until it finishes; lines starting with `Error:` mean it failed.
+
+**Firestore rules aren't part of an App Hosting rollout.** Deploy them separately when they change, from Antigravity's terminal:
 
 ```bash
 firebase deploy --only firestore:rules
 ```
+
+Good and bad output are as described under "Deploy" in Section 5.
 
 If you want rules tests and rules deployment gated in CI too, add the small workflow at the end of Path B — just drop the hosting step.
 
@@ -1182,7 +1334,7 @@ If you want rules tests and rules deployment gated in CI too, add the small work
 
 #### Service account
 
-The simplest route is to let the CLI set everything up:
+The simplest route is to let the CLI set everything up, in Antigravity's terminal, in your project's folder:
 
 ```bash
 firebase init hosting:github
@@ -1190,7 +1342,16 @@ firebase init hosting:github
 
 It creates a scoped service account, stores the key as a repository secret named `FIREBASE_SERVICE_ACCOUNT_<PROJECT_ID>`, and writes a starter workflow.
 
-If you'd rather do it by hand, create a service account in the [Google Cloud Console](https://console.cloud.google.com/iam-admin/serviceaccounts) with **only** these roles (this is the set the deploy action's own documentation specifies):
+It first opens your browser so you can let the Firebase CLI use your GitHub account; sign in to GitHub there if asked, approve, and return to the terminal. Then it asks, in this order **(unsure of the exact wording)**:
+1. **Which GitHub repository?** Type it as `your-username/your-repository` and press **Enter**.
+2. **Set up the workflow to run a build script before every deploy?** Yes, if your app needs a build (all three frameworks in Section 4 do).
+3. **What script should be run before every deploy?** Press **Enter** to accept the suggestion, or type `npm ci && npm run build`.
+4. **Set up automatic deployment to your site's live channel when a PR is merged?** Yes, to deploy each merge.
+5. **Which branch is your live branch?** Usually `main`.
+
+**Went well:** it ends without `Error:` lines, and its workflow files appear under `.github/workflows/` in the project's file list. Keep the terminal open until it finishes.
+
+If you'd rather do it by hand, switch to the [Google Cloud Console](https://console.cloud.google.com/iam-admin/serviceaccounts) (a separate website) and create a service account there with **only** these roles (this is the set the deploy action's own documentation specifies). To get there, open your web browser, click in the address bar at the top, type `console.cloud.google.com/iam-admin/serviceaccounts`, and press **Enter**. Sign in, and check that your Firebase project's name shows at the top of the page. Give the service account a name you'll recognise, such as `github-deploy`; later steps find it by that name.
 
 | Role | ID | Why |
 | --- | --- | --- |
@@ -1200,11 +1361,17 @@ If you'd rather do it by hand, create a service account in the [Google Cloud Con
 | API Keys Viewer | `roles/serviceusage.apiKeysViewer` | Required by the CLI |
 | Firebase Rules Admin | `roles/firebaserules.admin` | Only if the workflow also deploys `firestore.rules` |
 
-Download a JSON key and add it as a GitHub secret under **Settings → Secrets and variables → Actions**. Avoid granting broad roles like Firebase Admin or Owner to a key that lives in GitHub.
+Download a JSON key there. Then switch to GitHub (at github.com), open your repository, and add the key as a secret under **Settings → Secrets and variables → Actions**. Avoid granting broad roles like Firebase Admin or Owner to a key that lives in GitHub.
+
+The key file is a password for your project, so handle it like one:
+1. **Download it.** In the service-account list, open the one by the name you gave it, then use its keys page to create a JSON key **(unsure of the exact labels)**. The browser downloads a `.json` file whose name starts with your project ID. Google keeps no copy, so this download is the only one. Leave this Google Cloud tab open until the last step.
+2. **Open it.** In File Explorer, open your **Downloads** folder, right-click the `.json` file, choose **Open with**, then **Notepad**. Press **Ctrl+A** to select everything, then **Ctrl+C** to copy it. Don't save it into your project's folder.
+3. **Add it to GitHub, in a new browser tab.** Press **Ctrl+T**, type `github.com` in the address bar, press **Enter**, and open your repository by its name. Go to **Settings → Secrets and variables → Actions** and choose **New repository secret**. For **Name**, type `FIREBASE_SERVICE_ACCOUNT` (the name the workflow below uses). Click in the **Secret** box, press **Ctrl+V**, and choose **Add secret**.
+4. **Close what showed the key.** Close Notepad without saving changes, and close the Google Cloud tab. Move the `.json` file somewhere safe outside your project's folder, or delete it if you won't need it again. File Explorer only moves it to the Recycle Bin, so then empty it from there: open **Recycle Bin** on the desktop, right-click the file, choose **Delete**, then **Yes**.
 
 #### Workflow
 
-Create `.github/workflows/deploy.yml`:
+Back in Antigravity, create `.github/workflows/deploy.yml`: make a folder named `.github` in the project's root folder, a folder named `workflows` inside it, and a file named `deploy.yml` inside that, then paste this in:
 
 ```yaml
 name: Deploy
@@ -1212,6 +1379,9 @@ name: Deploy
 on:
   push:
     branches: [main]
+
+env:
+  FIREBASE_PROJECT_ID: your-project-id # not secret: your Firebase project's ID
 
 jobs:
   test-and-deploy:
@@ -1237,16 +1407,20 @@ jobs:
         run: |
           echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx firebase-tools deploy --only firestore:rules --project "${{ secrets.FIREBASE_PROJECT_ID }}"
+          npx firebase-tools deploy --only firestore:rules --project "${{ env.FIREBASE_PROJECT_ID }}"
 
       - name: Deploy Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: ${{ secrets.FIREBASE_PROJECT_ID }}
+          projectId: ${{ env.FIREBASE_PROJECT_ID }}
           channelId: live
 ```
+
+Before you save it, change `your-project-id` near the top to your Firebase project's ID. It isn't a secret, so it lives in the file.
+
+**Which secret name?** The file reads the service account key from a secret named `FIREBASE_SERVICE_ACCOUNT`, as made by hand above. If `firebase init hosting:github` made the secret for you, it's named `FIREBASE_SERVICE_ACCOUNT_<PROJECT_ID>` instead: change both `secrets.FIREBASE_SERVICE_ACCOUNT` in the file to that name. You can see the name on GitHub, in your repository's **Settings → Secrets and variables → Actions**.
 
 Two things to know about this file:
 
